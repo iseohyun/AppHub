@@ -9,6 +9,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
+import coil3.compose.SubcomposeAsyncImage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +71,13 @@ private val hubInfo = AppInfo(
     shareText = "앱 허브 — iseohyun 안드로이드 앱 설치 · 업데이트\nhttps://iseohyun.com/#/promo.html",
     changelog = listOf(
         ChangeEntry(
+            "1.3.0", "2026-12-19", listOf(
+                "바꿈" to "분류마다 한 페이지(수영 · QuizQuiz · 취미 · 비서 · 정보), 서랍 패널 머리에 앱 허브 아이콘",
+                "추가" to "정보 분류: KoreaEvent · KoreaIssue · JapanEvents",
+                "바꿈" to "앱 아이콘을 홈페이지 홍보 페이지의 대표 아이콘으로"
+            )
+        ),
+        ChangeEntry(
             "1.2.0", "2026-12-19", listOf(
                 "추가" to "분류(수영 관련 · QuizQuiz · 취미 · 비서)와 웹앱: 「웹 열기」로 브라우저에서 연다",
                 "추가" to "myLore Sync: 설치돼 있으면 열기만(설치 · 업데이트는 myLore Sync가 스스로)",
@@ -95,17 +108,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val settings = GuiSettings(this, "apphub_settings_v1")
         setContent {
-            GuiTheme(settings) {
-                AppShell(
-                    info = hubInfo,
-                    pages = listOf(NavItem("apps", "앱 목록", GuiIcons.grid)),
-                    railBottom = listOf(
-                        RailAction("무선 디버깅 켜기", GuiIcons.wifi) {
-                            Toast.makeText(this, WirelessDebugging.turnOnOrOpen(this), Toast.LENGTH_SHORT).show()
-                        }
-                    )
-                ) { HubScreen(resumeTick) }
-            }
+            GuiTheme(settings) { HubApp(resumeTick) }
         }
     }
 
@@ -115,19 +118,25 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable
-fun HubScreen(resumeTick: Int) {
-    val context = LocalContext.current
-    val t = LocalTokens.current
-    val catalog = remember { Catalog(context) }
-    val installer = remember { Installer(context) }
-    val scope = rememberCoroutineScope()
+/** 분류 이름에 맞는 서랍 아이콘 */
+private fun groupIcon(name: String): ImageVector = when (name) {
+    "수영" -> GuiIcons.waves
+    "QuizQuiz" -> GuiIcons.help
+    "취미" -> GuiIcons.heart
+    "비서" -> GuiIcons.bot
+    "정보" -> GuiIcons.newspaper
+    else -> GuiIcons.grid
+}
 
+/** 목록 받기 · 분류 페이지 · 화면 틀. 분류 하나가 서랍의 페이지 하나 */
+@Composable
+private fun HubApp(resumeTick: Int) {
+    val context = LocalContext.current
+    val catalog = remember { Catalog(context) }
     var data by remember { mutableStateOf(catalog.cached()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var refreshTick by remember { mutableIntStateOf(0) }
-    val progress by InstallEvents.progress.collectAsState()
 
     // 열 때 · 새로 받기를 누를 때 목록을 받는다
     LaunchedEffect(refreshTick) {
@@ -142,21 +151,81 @@ fun HubScreen(resumeTick: Int) {
         loading = false
     }
 
+    val pages = data.groups.map { NavItem(it.name, it.name, groupIcon(it.name)) }
+        .ifEmpty { listOf(NavItem("앱 목록", "앱 목록", GuiIcons.grid)) }
+
+    AppShell(
+        info = hubInfo,
+        pages = pages,
+        railBottom = listOf(
+            RailAction("무선 디버깅 켜기", GuiIcons.wifi) {
+                Toast.makeText(context, WirelessDebugging.turnOnOrOpen(context), Toast.LENGTH_SHORT).show()
+            }
+        ),
+        panelHeader = {
+            HubLogo(28.dp)
+            Spacer(Modifier.width(10.dp))
+            Text("앱 목록", color = LocalTokens.current.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        }
+    ) { pageId ->
+        GroupPage(
+            group = data.groups.firstOrNull { it.name == pageId },
+            others = data.others,
+            apps = data.apps,
+            catalog = catalog,
+            resumeTick = resumeTick,
+            loading = loading,
+            error = error,
+            onRefresh = { refreshTick++ }
+        )
+    }
+}
+
+/** 앱 허브의 런처 아이콘(파란 바탕 + 앞면 그림) */
+@Composable
+private fun HubLogo(size: Dp) {
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(size * 0.22f)).background(Color(0xFF0277BD)),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(size * 1.5f))
+    }
+}
+
+@Composable
+private fun GroupPage(
+    group: AppGroup?,
+    others: List<HubApp>,
+    apps: List<HubApp>,
+    catalog: Catalog,
+    resumeTick: Int,
+    loading: Boolean,
+    error: String?,
+    onRefresh: () -> Unit
+) {
+    val context = LocalContext.current
+    val t = LocalTokens.current
+    val installer = remember { Installer(context) }
+    val scope = rememberCoroutineScope()
+    val progress by InstallEvents.progress.collectAsState()
+
     val canInstall = remember(resumeTick, progress) { context.packageManager.canRequestPackageInstalls() }
     // 설치가 끝나거나 화면에 돌아오면 상태를 다시 계산한다
-    val states = remember(data, resumeTick, progress) { data.apps.associate { it.packageName to catalog.stateOf(it) } }
-    val itemCount = data.groups.sumOf { it.items.size }
+    val states = remember(apps, resumeTick, progress) { apps.associate { it.packageName to catalog.stateOf(it) } }
+    // 분류 밖의 앱(앱 허브 자신 등)은 업데이트 · 설치 중일 때만 맨 위에
+    val pending = others.mapNotNull { states[it.packageName] }
+        .filter { it.status == AppStatus.UPDATE_AVAILABLE || progress[it.app.packageName] != null }
 
     PageColumn {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (loading) "목록을 받는 중…" else "앱 ${itemCount}개",
+                if (loading) "목록을 받는 중…" else "앱 ${group?.items?.size ?: 0}개",
                 color = t.muted, fontSize = 13.sp, modifier = Modifier.weight(1f)
             )
             Row(
                 Modifier
                     .clip(RoundedCornerShape(Radius.pill))
-                    .clickable(enabled = !loading) { refreshTick++ }
+                    .clickable(enabled = !loading, onClick = onRefresh)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -171,33 +240,48 @@ fun HubScreen(resumeTick: Int) {
 
         if (!canInstall) AllowInstallCard()
 
-        data.groups.forEach { group ->
-            if (group.name.isNotBlank()) {
-                Text(
-                    group.name, color = t.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
+        val appCard: @Composable (AppState) -> Unit = { state ->
+            AppCard(
+                state = state,
+                progress = progress[state.app.packageName],
+                canInstall = canInstall,
+                isSelf = state.app.packageName == context.packageName,
+                onInstall = { scope.launch { installer.install(state.app) } },
+                onOpen = {
+                    context.packageManager.getLaunchIntentForPackage(state.app.packageName)
+                        ?.let { context.startActivity(it) }
+                },
+                onDismissMessage = { InstallEvents.set(state.app.packageName, null) }
+            )
+        }
+        pending.forEach { appCard(it) }
+
+        group?.items?.forEach { item ->
+            when (item) {
+                is GroupItem.Web -> WebCard(item.web)
+                is GroupItem.App -> states[item.app.packageName]?.let { appCard(it) }
             }
-            group.items.forEach { item ->
-                when (item) {
-                    is GroupItem.Web -> WebCard(item.web)
-                    is GroupItem.App -> {
-                        val state = states[item.app.packageName] ?: return@forEach
-                        AppCard(
-                            state = state,
-                            progress = progress[state.app.packageName],
-                            canInstall = canInstall,
-                            isSelf = state.app.packageName == context.packageName,
-                            onInstall = { scope.launch { installer.install(state.app) } },
-                            onOpen = {
-                                context.packageManager.getLaunchIntentForPackage(state.app.packageName)
-                                    ?.let { context.startActivity(it) }
-                            },
-                            onDismissMessage = { InstallEvents.set(state.app.packageName, null) }
-                        )
-                    }
-                }
-            }
+        }
+    }
+}
+
+/** 앱 대표 아이콘: 주소의 svg · png를 그리고, 없거나 받지 못하면 이모지 */
+@Composable
+private fun AppIcon(iconUrl: String, emoji: String) {
+    val t = LocalTokens.current
+    Box(
+        Modifier.size(44.dp).clip(RoundedCornerShape(Radius.lg)).background(t.sunken),
+        contentAlignment = Alignment.Center
+    ) {
+        if (iconUrl.isBlank()) {
+            Text(emoji, fontSize = 26.sp)
+        } else {
+            SubcomposeAsyncImage(
+                model = iconUrl,
+                contentDescription = null,
+                modifier = Modifier.size(44.dp),
+                error = { Text(emoji, fontSize = 26.sp) }
+            )
         }
     }
 }
@@ -237,10 +321,7 @@ private fun AppCard(
     val t = LocalTokens.current
     GuiCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(Radius.lg)).background(t.sunken),
-                contentAlignment = Alignment.Center
-            ) { Text(app.icon, fontSize = 26.sp) }
+            AppIcon(app.iconUrl, app.icon)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(app.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = t.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -285,10 +366,7 @@ private fun WebCard(web: WebApp) {
     val t = LocalTokens.current
     GuiCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(Radius.lg)).background(t.sunken),
-                contentAlignment = Alignment.Center
-            ) { Text(web.icon, fontSize = 26.sp) }
+            AppIcon(web.iconUrl, web.icon)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(web.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = t.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 /*
  * 공통 아이콘(rules/icons.md). 24 격자, 선 1.75, 끝 · 모서리 둥글게, 면 없음.
  * 경로는 icons.svg(i-이름)와 Lucide에서 옮겼다. 표에 없는 것(timer · clipboard-list · book-open · scale ·
- * refresh-cw · download · wifi)은 이 앱들에서 더했으며, 표준 표에도 더해야 한다.
+ * refresh-cw · download · wifi · waves · circle-help · heart · bot · newspaper)은 이 앱들에서 더했으며, 표준 표에도 더해야 한다.
  */
 object GuiIcons {
     val menu = icon("menu", "M4 6h16M4 12h16M4 18h16")
@@ -65,6 +65,23 @@ object GuiIcons {
         "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", "M8 16H3v5"
     )
     val wifi = icon("wifi", "M12 20h.01", "M2 8.82a15 15 0 0 1 20 0", "M5 12.86a10 10 0 0 1 14 0", "M8.5 16.43a5 5 0 0 1 7 0")
+    val waves = icon(
+        "waves",
+        "M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1",
+        "M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1",
+        "M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"
+    )
+    val help = icon("circle-help", circle(12f, 12f, 10f), "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3", "M12 17h.01")
+    val heart = icon(
+        "heart",
+        "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"
+    )
+    val bot = icon("bot", "M12 8V4H8", rect(4f, 8f, 16f, 12f, 2f), "M2 14h2M20 14h2M15 13v2M9 13v2")
+    val newspaper = icon(
+        "newspaper",
+        "M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2",
+        "M18 14h-8M15 18h-5M10 6h8v4h-8V6Z"
+    )
     val download = icon("download", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3")
 }
 

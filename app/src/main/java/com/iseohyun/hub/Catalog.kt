@@ -19,7 +19,8 @@ data class HubApp(
     val packageName: String,
     val name: String,
     val description: String,
-    val icon: String,          // 이모지 한 글자
+    val icon: String,          // 이모지 한 글자: 아이콘 주소가 없거나 받지 못할 때
+    val iconUrl: String,       // 대표 아이콘(홈페이지 홍보 페이지의 source/… svg · png)
     val versionCode: Long,
     val versionName: String,
     val apkUrl: String,        // 비어 있으면 아직 배포 전
@@ -33,7 +34,7 @@ data class HubApp(
 enum class AppStatus { NOT_PUBLISHED, SELF_MANAGED_MISSING, UNSUPPORTED, NOT_INSTALLED, UPDATE_AVAILABLE, UP_TO_DATE }
 
 /** 웹앱: 누르면 브라우저로 연다 */
-data class WebApp(val id: String, val name: String, val description: String, val icon: String, val url: String)
+data class WebApp(val id: String, val name: String, val description: String, val icon: String, val iconUrl: String, val url: String)
 
 /** 분류 한 칸의 항목: 설치하는 앱 또는 웹앱 */
 sealed interface GroupItem {
@@ -45,11 +46,15 @@ data class AppGroup(val name: String, val items: List<GroupItem>)
 
 /**
  * 목록 전체. `apps`는 설치 · 업데이트할 앱(1.1.0 이하 허브도 이것만 읽음),
- * `groups`는 화면에 보일 분류와 순서(웹앱 포함). 어느 분류에도 없는 앱은 맨 끝 「앱 허브」 칸에.
+ * `groups`는 분류(서랍의 페이지 하나씩)와 그 안의 순서(웹앱 포함).
+ * `others`는 어느 분류에도 없는 앱(앱 허브 자신 등): 업데이트가 있을 때만 페이지 맨 위에 보인다.
  */
-data class CatalogData(val apps: List<HubApp>, val groups: List<AppGroup>) {
-    companion object { val EMPTY = CatalogData(emptyList(), emptyList()) }
+data class CatalogData(val apps: List<HubApp>, val groups: List<AppGroup>, val others: List<HubApp>) {
+    companion object { val EMPTY = CatalogData(emptyList(), emptyList(), emptyList()) }
 }
+
+/** https 주소만 받는다 */
+private fun httpsOrEmpty(url: String) = if (url.startsWith("https://")) url else ""
 
 data class AppState(val app: HubApp, val status: AppStatus, val installedVersionName: String?)
 
@@ -109,6 +114,7 @@ class Catalog(private val context: Context) {
                     name = o.getString("name"),
                     description = o.optString("description"),
                     icon = o.optString("icon", "📱"),
+                    iconUrl = httpsOrEmpty(o.optString("iconUrl")),
                     versionCode = o.optLong("versionCode", 0),
                     versionName = o.optString("versionName"),
                     apkUrl = o.optString("apkUrl"),
@@ -135,6 +141,7 @@ class Catalog(private val context: Context) {
                                     name = io.optString("name"),
                                     description = io.optString("description"),
                                     icon = io.optString("icon", "🌐"),
+                                    iconUrl = httpsOrEmpty(io.optString("iconUrl")),
                                     url = io.getString("url")
                                 )
                             )
@@ -145,8 +152,9 @@ class Catalog(private val context: Context) {
                 }
             }
             val rest = apps.filter { it.packageName !in used }
-            if (rest.isNotEmpty()) groups += AppGroup(if (groups.isEmpty()) "" else "앱 허브", rest.map { GroupItem.App(it) })
-            return CatalogData(apps, groups)
+            // 분류가 없는 옛 목록: 모든 앱을 한 페이지에
+            if (groups.isEmpty() && rest.isNotEmpty()) return CatalogData(apps, listOf(AppGroup("앱 목록", rest.map { GroupItem.App(it) })), emptyList())
+            return CatalogData(apps, groups, rest)
         }
     }
 }

@@ -17,10 +17,10 @@ android {
         applicationId = "com.iseohyun.hub"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
         // 빌드 표시(YYYYMMDDvN): 배포할 때마다 날짜와 N을 고친다. 문서 정보 · 서랍 하단에 보인다
-        buildConfigField("String", "BUILD_MARK", "\"20261219v2\"")
+        buildConfigField("String", "BUILD_MARK", "\"20261219v3\"")
     }
 
     signingConfigs {
@@ -63,5 +63,9 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    // 앱 아이콘(홈페이지 홍보 페이지의 svg · png)을 주소에서 받아 그린다
+    implementation(libs.coil.compose)
+    implementation(libs.coil.svg)
+    implementation(libs.coil.network)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

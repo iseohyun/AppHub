@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -98,6 +99,7 @@ fun AppShell(
     pages: List<NavItem>,
     screenSettings: (pageId: String) -> (@Composable ColumnScope.() -> Unit)? = { null },
     railBottom: List<RailAction> = emptyList(),
+    panelHeader: (@Composable RowScope.() -> Unit)? = null,   // 패널 머리(없으면 앱 이름)
     content: @Composable (pageId: String) -> Unit
 ) {
     val t = LocalTokens.current
@@ -107,6 +109,10 @@ fun AppShell(
     var panelOpen by rememberSaveable { mutableStateOf(true) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+
+    // 페이지 목록이 바뀌어(목록을 새로 받는 등) 지금 페이지가 없어지면 첫 페이지로
+    if (current != PAGE_SETTINGS && current != PAGE_ABOUT && pages.none { it.id == current }) current = pages.first().id
+    if (pages.none { it.id == lastMain }) lastMain = pages.first().id
 
     val go: (String) -> Unit = { id ->
         if (id != PAGE_SETTINGS && id != PAGE_ABOUT) lastMain = id
@@ -192,7 +198,7 @@ fun AppShell(
                         enter = expandHorizontally(tween(Motion.base)),
                         exit = shrinkHorizontally(tween(Motion.base))
                     ) {
-                        Panel(info, pages, current, onPick = go, onClose = { panelOpen = false }, showClose = true)
+                        Panel(info, pages, current, panelHeader, onPick = go, onClose = { panelOpen = false }, showClose = true)
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxHeight().navigationBarsPadding()) {
@@ -222,7 +228,7 @@ fun AppShell(
             ) {
                 Row(Modifier.fillMaxHeight().background(t.sunken).statusBarsPadding().navigationBarsPadding()) {
                     Rail(current, railBottom, onList = {}, onAbout = { go(PAGE_ABOUT) }, listPressed = true)
-                    Panel(info, pages, current, onPick = go, onClose = { drawerOpen = false }, showClose = false)
+                    Panel(info, pages, current, panelHeader, onPick = go, onClose = { drawerOpen = false }, showClose = false)
                 }
             }
         }
@@ -280,6 +286,7 @@ private fun Panel(
     info: AppInfo,
     pages: List<NavItem>,
     current: String,
+    header: (@Composable RowScope.() -> Unit)?,
     onPick: (String) -> Unit,
     onClose: () -> Unit,
     showClose: Boolean
@@ -290,7 +297,8 @@ private fun Panel(
             Modifier.fillMaxWidth().height(Frame.headerH).padding(start = 14.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(info.name, color = t.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            if (header != null) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { header() }
+            else Text(info.name, color = t.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
             if (showClose) SysIconButton(GuiIcons.x, "목차 닫기", onClick = onClose)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
