@@ -17,10 +17,10 @@ android {
         applicationId = "com.iseohyun.hub"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         // 빌드 표시(YYYYMMDDvN): 배포할 때마다 날짜와 N을 고친다. 문서 정보 · 서랍 하단에 보인다
-        buildConfigField("String", "BUILD_MARK", "\"20261219v1\"")
+        buildConfigField("String", "BUILD_MARK", "\"20261219v2\"")
     }
 
     signingConfigs {

@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 /*
  * 공통 아이콘(rules/icons.md). 24 격자, 선 1.75, 끝 · 모서리 둥글게, 면 없음.
  * 경로는 icons.svg(i-이름)와 Lucide에서 옮겼다. 표에 없는 것(timer · clipboard-list · book-open · scale ·
- * refresh-cw · download)은 이 앱들에서 더했으며, 표준 표에도 더해야 한다.
+ * refresh-cw · download · wifi)은 이 앱들에서 더했으며, 표준 표에도 더해야 한다.
  */
 object GuiIcons {
     val menu = icon("menu", "M4 6h16M4 12h16M4 18h16")
@@ -64,6 +64,7 @@ object GuiIcons {
         "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", "M21 3v5h-5",
         "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", "M8 16H3v5"
     )
+    val wifi = icon("wifi", "M12 20h.01", "M2 8.82a15 15 0 0 1 20 0", "M5 12.86a10 10 0 0 1 14 0", "M8.5 16.43a5 5 0 0 1 7 0")
     val download = icon("download", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3")
 }
 

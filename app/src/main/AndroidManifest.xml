@@ -4,6 +4,8 @@
 
     <!-- 앱 목록(apps.json)과 APK 받기 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 레일의 「무선 디버깅 켜기」: PC에서 adb shell pm grant com.iseohyun.hub android.permission.WRITE_SECURE_SETTINGS 로 줄 때만 쓰인다 -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <!-- 받은 APK 설치 (사용자가 '이 출처 허용'을 한 번 켜야 함) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Android 12+: 허브가 설치한 앱은 업데이트할 때 확인 창 없이 -->

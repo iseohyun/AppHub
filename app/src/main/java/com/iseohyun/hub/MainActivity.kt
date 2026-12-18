@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -53,6 +54,7 @@ import com.iseohyun.commongui.LocalTokens
 import com.iseohyun.commongui.NavItem
 import com.iseohyun.commongui.PageColumn
 import com.iseohyun.commongui.Radius
+import com.iseohyun.commongui.RailAction
 import kotlinx.coroutines.launch
 
 private val hubInfo = AppInfo(
@@ -62,6 +64,13 @@ private val hubInfo = AppInfo(
     description = "iseohyun 안드로이드 앱들을 Play 스토어 없이 설치하고 업데이트합니다. 목록은 iseohyun.com/apps/apps.json, 앱 파일은 각 앱의 GitHub Releases에서 받고, 받은 파일의 SHA-256 지문을 목록과 맞춰 본 뒤 설치합니다.",
     shareText = "앱 허브 — iseohyun 안드로이드 앱 설치 · 업데이트\nhttps://iseohyun.com/#/promo.html",
     changelog = listOf(
+        ChangeEntry(
+            "1.2.0", "2026-12-19", listOf(
+                "추가" to "분류(수영 관련 · QuizQuiz · 취미 · 비서)와 웹앱: 「웹 열기」로 브라우저에서 연다",
+                "추가" to "myLore Sync: 설치돼 있으면 열기만(설치 · 업데이트는 myLore Sync가 스스로)",
+                "추가" to "레일 아래 「무선 디버깅 켜기」: 권한을 준 폰은 바로 켜고, 아니면 무선 디버깅 설정 화면을 연다"
+            )
+        ),
         ChangeEntry(
             "1.1.0", "2026-12-19", listOf(
                 "바꿈" to "WebApp Common GUI 화면 틀: 헤더 · 왼쪽 서랍 · 화면별 설정 · 전체 설정 · 문서 정보",
@@ -89,7 +98,12 @@ class MainActivity : ComponentActivity() {
             GuiTheme(settings) {
                 AppShell(
                     info = hubInfo,
-                    pages = listOf(NavItem("apps", "앱 목록", GuiIcons.grid))
+                    pages = listOf(NavItem("apps", "앱 목록", GuiIcons.grid)),
+                    railBottom = listOf(
+                        RailAction("무선 디버깅 켜기", GuiIcons.wifi) {
+                            Toast.makeText(this, WirelessDebugging.turnOnOrOpen(this), Toast.LENGTH_SHORT).show()
+                        }
+                    )
                 ) { HubScreen(resumeTick) }
             }
         }
@@ -109,7 +123,7 @@ fun HubScreen(resumeTick: Int) {
     val installer = remember { Installer(context) }
     val scope = rememberCoroutineScope()
 
-    var apps by remember { mutableStateOf(catalog.cached()) }
+    var data by remember { mutableStateOf(catalog.cached()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var refreshTick by remember { mutableIntStateOf(0) }
@@ -120,9 +134,9 @@ fun HubScreen(resumeTick: Int) {
         loading = true
         error = null
         try {
-            apps = catalog.fetch()
+            data = catalog.fetch()
         } catch (e: Exception) {
-            error = if (apps.isEmpty()) "목록을 받지 못했습니다. 인터넷 연결을 확인하세요."
+            error = if (data.groups.isEmpty()) "목록을 받지 못했습니다. 인터넷 연결을 확인하세요."
             else "목록을 새로 받지 못해 마지막으로 받은 목록을 보여 줍니다."
         }
         loading = false
@@ -130,12 +144,13 @@ fun HubScreen(resumeTick: Int) {
 
     val canInstall = remember(resumeTick, progress) { context.packageManager.canRequestPackageInstalls() }
     // 설치가 끝나거나 화면에 돌아오면 상태를 다시 계산한다
-    val states = remember(apps, resumeTick, progress) { apps.map { catalog.stateOf(it) } }
+    val states = remember(data, resumeTick, progress) { data.apps.associate { it.packageName to catalog.stateOf(it) } }
+    val itemCount = data.groups.sumOf { it.items.size }
 
     PageColumn {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (loading) "목록을 받는 중…" else "앱 ${states.size}개",
+                if (loading) "목록을 받는 중…" else "앱 ${itemCount}개",
                 color = t.muted, fontSize = 13.sp, modifier = Modifier.weight(1f)
             )
             Row(
@@ -156,19 +171,33 @@ fun HubScreen(resumeTick: Int) {
 
         if (!canInstall) AllowInstallCard()
 
-        states.forEach { state ->
-            AppCard(
-                state = state,
-                progress = progress[state.app.packageName],
-                canInstall = canInstall,
-                isSelf = state.app.packageName == context.packageName,
-                onInstall = { scope.launch { installer.install(state.app) } },
-                onOpen = {
-                    context.packageManager.getLaunchIntentForPackage(state.app.packageName)
-                        ?.let { context.startActivity(it) }
-                },
-                onDismissMessage = { InstallEvents.set(state.app.packageName, null) }
-            )
+        data.groups.forEach { group ->
+            if (group.name.isNotBlank()) {
+                Text(
+                    group.name, color = t.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+            group.items.forEach { item ->
+                when (item) {
+                    is GroupItem.Web -> WebCard(item.web)
+                    is GroupItem.App -> {
+                        val state = states[item.app.packageName] ?: return@forEach
+                        AppCard(
+                            state = state,
+                            progress = progress[state.app.packageName],
+                            canInstall = canInstall,
+                            isSelf = state.app.packageName == context.packageName,
+                            onInstall = { scope.launch { installer.install(state.app) } },
+                            onOpen = {
+                                context.packageManager.getLaunchIntentForPackage(state.app.packageName)
+                                    ?.let { context.startActivity(it) }
+                            },
+                            onDismissMessage = { InstallEvents.set(state.app.packageName, null) }
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -249,12 +278,42 @@ private fun AppCard(
     }
 }
 
+/** 웹앱 한 칸: 「열기」를 누르면 기본 브라우저로 연다(설치형 웹앱이면 브라우저 메뉴에서 홈 화면에 추가) */
+@Composable
+private fun WebCard(web: WebApp) {
+    val context = LocalContext.current
+    val t = LocalTokens.current
+    GuiCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(44.dp).clip(RoundedCornerShape(Radius.lg)).background(t.sunken),
+                contentAlignment = Alignment.Center
+            ) { Text(web.icon, fontSize = 26.sp) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(web.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = t.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(Uri.parse(web.url).host ?: web.url, fontSize = 12.sp, color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(8.dp))
+            OutlinedButton(onClick = {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(web.url))) }
+            }) { Text("웹 열기") }
+        }
+        if (web.description.isNotBlank()) {
+            Spacer(Modifier.size(8.dp))
+            Text(web.description, fontSize = 13.sp, lineHeight = 18.sp, color = t.fg)
+        }
+    }
+}
+
 private fun versionLine(state: AppState): String = when (state.status) {
     AppStatus.NOT_PUBLISHED -> "준비 중"
+    AppStatus.SELF_MANAGED_MISSING -> "설치 안 됨 · 이 앱은 따로 설치합니다"
     AppStatus.UNSUPPORTED -> "이 폰의 안드로이드 버전에서는 쓸 수 없음"
     AppStatus.NOT_INSTALLED -> "v${state.app.versionName} · 설치 안 됨"
     AppStatus.UPDATE_AVAILABLE -> "v${state.installedVersionName} → v${state.app.versionName} 업데이트"
-    AppStatus.UP_TO_DATE -> "v${state.installedVersionName} · 최신"
+    AppStatus.UP_TO_DATE ->
+        if (state.app.selfUpdate) "v${state.installedVersionName} · 스스로 업데이트" else "v${state.installedVersionName} · 최신"
 }
 
 @Composable
@@ -271,6 +330,6 @@ private fun ActionButton(
         AppStatus.NOT_INSTALLED -> Button(onClick = onInstall, enabled = canInstall && !busy) { Text("설치") }
         AppStatus.UPDATE_AVAILABLE -> Button(onClick = onInstall, enabled = canInstall && !busy) { Text("업데이트") }
         AppStatus.UP_TO_DATE -> if (!isSelf) FilledTonalButton(onClick = onOpen) { Text("열기") }
-        AppStatus.NOT_PUBLISHED, AppStatus.UNSUPPORTED -> Unit
+        AppStatus.NOT_PUBLISHED, AppStatus.SELF_MANAGED_MISSING, AppStatus.UNSUPPORTED -> Unit
     }
 }

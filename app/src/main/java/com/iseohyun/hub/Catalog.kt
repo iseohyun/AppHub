@@ -24,12 +24,32 @@ data class HubApp(
     val versionName: String,
     val apkUrl: String,        // 비어 있으면 아직 배포 전
     val sha256: String,        // 받은 APK 확인용 (소문자 16진수)
-    val minSdk: Int
+    val minSdk: Int,
+    val selfUpdate: Boolean = false   // 설치 · 업데이트를 앱이 스스로 함(허브는 열기만)
 ) {
     val isPublished get() = apkUrl.isNotBlank() && sha256.isNotBlank()
 }
 
-enum class AppStatus { NOT_PUBLISHED, UNSUPPORTED, NOT_INSTALLED, UPDATE_AVAILABLE, UP_TO_DATE }
+enum class AppStatus { NOT_PUBLISHED, SELF_MANAGED_MISSING, UNSUPPORTED, NOT_INSTALLED, UPDATE_AVAILABLE, UP_TO_DATE }
+
+/** 웹앱: 누르면 브라우저로 연다 */
+data class WebApp(val id: String, val name: String, val description: String, val icon: String, val url: String)
+
+/** 분류 한 칸의 항목: 설치하는 앱 또는 웹앱 */
+sealed interface GroupItem {
+    data class App(val app: HubApp) : GroupItem
+    data class Web(val web: WebApp) : GroupItem
+}
+
+data class AppGroup(val name: String, val items: List<GroupItem>)
+
+/**
+ * 목록 전체. `apps`는 설치 · 업데이트할 앱(1.1.0 이하 허브도 이것만 읽음),
+ * `groups`는 화면에 보일 분류와 순서(웹앱 포함). 어느 분류에도 없는 앱은 맨 끝 「앱 허브」 칸에.
+ */
+data class CatalogData(val apps: List<HubApp>, val groups: List<AppGroup>) {
+    companion object { val EMPTY = CatalogData(emptyList(), emptyList()) }
+}
 
 data class AppState(val app: HubApp, val status: AppStatus, val installedVersionName: String?)
 
@@ -37,10 +57,10 @@ class Catalog(private val context: Context) {
     private val prefs = context.getSharedPreferences("hub", Context.MODE_PRIVATE)
 
     /** 마지막으로 받은 목록 (신호가 없을 때 보여 줌) */
-    fun cached(): List<HubApp> = prefs.getString(KEY_JSON, null)?.let { runCatching { parse(it) }.getOrNull() } ?: emptyList()
+    fun cached(): CatalogData = prefs.getString(KEY_JSON, null)?.let { runCatching { parse(it) }.getOrNull() } ?: CatalogData.EMPTY
 
     /** 목록을 새로 받는다. 실패하면 예외 */
-    suspend fun fetch(): List<HubApp> = withContext(Dispatchers.IO) {
+    suspend fun fetch(): CatalogData = withContext(Dispatchers.IO) {
         val conn = (URL(CATALOG_URL).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
             readTimeout = 10_000
@@ -66,6 +86,7 @@ class Catalog(private val context: Context) {
         }
         val installedCode = installed?.let { PackageInfoCompat.getLongVersionCode(it) }
         val status = when {
+            app.selfUpdate -> if (installed != null) AppStatus.UP_TO_DATE else AppStatus.SELF_MANAGED_MISSING
             installedCode != null && installedCode >= app.versionCode -> AppStatus.UP_TO_DATE
             !app.isPublished -> AppStatus.NOT_PUBLISHED
             Build.VERSION.SDK_INT < app.minSdk -> AppStatus.UNSUPPORTED
@@ -78,10 +99,10 @@ class Catalog(private val context: Context) {
     companion object {
         private const val KEY_JSON = "catalog_json"
 
-        fun parse(text: String): List<HubApp> {
+        fun parse(text: String): CatalogData {
             val root = JSONObject(text)
             val arr = root.getJSONArray("apps")
-            return (0 until arr.length()).map { i ->
+            val apps = (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
                 HubApp(
                     packageName = o.getString("packageName"),
@@ -92,9 +113,40 @@ class Catalog(private val context: Context) {
                     versionName = o.optString("versionName"),
                     apkUrl = o.optString("apkUrl"),
                     sha256 = o.optString("sha256").lowercase(),
-                    minSdk = o.optInt("minSdk", 26)
+                    minSdk = o.optInt("minSdk", 26),
+                    selfUpdate = o.optBoolean("selfUpdate", false)
                 )
             }
+            val byPackage = apps.associateBy { it.packageName }
+            val used = mutableSetOf<String>()
+            val groups = mutableListOf<AppGroup>()
+            root.optJSONArray("groups")?.let { ga ->
+                for (g in 0 until ga.length()) {
+                    val go = ga.getJSONObject(g)
+                    val ia = go.optJSONArray("items") ?: continue
+                    val items = (0 until ia.length()).mapNotNull { i ->
+                        val io = ia.getJSONObject(i)
+                        val pkg = io.optString("app")
+                        when {
+                            pkg.isNotBlank() -> byPackage[pkg]?.let { used += pkg; GroupItem.App(it) }
+                            io.optString("url").startsWith("https://") -> GroupItem.Web(
+                                WebApp(
+                                    id = io.optString("id", io.getString("url")),
+                                    name = io.optString("name"),
+                                    description = io.optString("description"),
+                                    icon = io.optString("icon", "🌐"),
+                                    url = io.getString("url")
+                                )
+                            )
+                            else -> null   // 모르는 항목 · https가 아닌 주소는 건너뜀
+                        }
+                    }
+                    if (items.isNotEmpty()) groups += AppGroup(go.optString("name"), items)
+                }
+            }
+            val rest = apps.filter { it.packageName !in used }
+            if (rest.isNotEmpty()) groups += AppGroup(if (groups.isEmpty()) "" else "앱 허브", rest.map { GroupItem.App(it) })
+            return CatalogData(apps, groups)
         }
     }
 }

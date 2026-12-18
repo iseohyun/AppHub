@@ -65,6 +65,9 @@ import androidx.compose.ui.unit.sp
 /** 서랍(레일 · 패널)의 메뉴 한 줄 = 앱의 화면 하나 */
 data class NavItem(val id: String, val label: String, val icon: ImageVector)
 
+/** 레일 아래 그룹(문서 정보 위)에 놓는 단추 하나. 레일은 아이콘만 보이므로 label은 읽어 주는 이름 */
+data class RailAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+
 /** 변경 이력 한 판. 바뀐 내용 앞의 태그: 추가 / 바꿈 / 고침 / 삭제 */
 data class ChangeEntry(val version: String, val date: String, val items: List<Pair<String, String>>)
 
@@ -94,6 +97,7 @@ fun AppShell(
     info: AppInfo,
     pages: List<NavItem>,
     screenSettings: (pageId: String) -> (@Composable ColumnScope.() -> Unit)? = { null },
+    railBottom: List<RailAction> = emptyList(),
     content: @Composable (pageId: String) -> Unit
 ) {
     val t = LocalTokens.current
@@ -182,7 +186,7 @@ fun AppShell(
 
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (wide) {
-                    Rail(current, onList = { panelOpen = !panelOpen }, onAbout = { go(PAGE_ABOUT) }, listPressed = panelOpen)
+                    Rail(current, railBottom, onList = { panelOpen = !panelOpen }, onAbout = { go(PAGE_ABOUT) }, listPressed = panelOpen)
                     AnimatedVisibility(
                         visible = panelOpen,
                         enter = expandHorizontally(tween(Motion.base)),
@@ -217,7 +221,7 @@ fun AppShell(
                 exit = slideOutHorizontally(tween(Motion.slow)) { -it }
             ) {
                 Row(Modifier.fillMaxHeight().background(t.sunken).statusBarsPadding().navigationBarsPadding()) {
-                    Rail(current, onList = {}, onAbout = { go(PAGE_ABOUT) }, listPressed = true)
+                    Rail(current, railBottom, onList = {}, onAbout = { go(PAGE_ABOUT) }, listPressed = true)
                     Panel(info, pages, current, onPick = go, onClose = { drawerOpen = false }, showClose = false)
                 }
             }
@@ -241,7 +245,7 @@ private fun SysIconButton(icon: ImageVector, label: String, pressed: Boolean = f
 }
 
 @Composable
-private fun Rail(current: String, onList: () -> Unit, onAbout: () -> Unit, listPressed: Boolean) {
+private fun Rail(current: String, bottom: List<RailAction>, onList: () -> Unit, onAbout: () -> Unit, listPressed: Boolean) {
     val t = LocalTokens.current
     Column(
         Modifier.width(Frame.railW).fillMaxHeight().background(t.sunken).padding(vertical = 10.dp),
@@ -249,6 +253,10 @@ private fun Rail(current: String, onList: () -> Unit, onAbout: () -> Unit, listP
     ) {
         RailButton(GuiIcons.list, "목차", listPressed, onList)
         Spacer(Modifier.weight(1f))
+        bottom.forEach { a ->
+            RailButton(a.icon, a.label, false, a.onClick)
+            Spacer(Modifier.height(6.dp))
+        }
         RailButton(GuiIcons.info, "문서 정보", current == PAGE_ABOUT, onAbout)
     }
 }
