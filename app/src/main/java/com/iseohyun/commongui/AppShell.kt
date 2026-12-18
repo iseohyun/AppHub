@@ -66,6 +66,18 @@ import androidx.compose.ui.unit.sp
 /** 서랍(레일 · 패널)의 메뉴 한 줄 = 앱의 화면 하나 */
 data class NavItem(val id: String, val label: String, val icon: ImageVector)
 
+/**
+ * 레일의 목차 단추 밑에 놓는 다른 목록 하나(익스텐션 등). 레일 단추를 누르면 패널이 이 목록의 페이지들로 바뀐다.
+ * header가 없으면 패널 머리에 아이콘과 이름.
+ */
+data class NavSection(
+    val id: String,
+    val label: String,
+    val icon: ImageVector,
+    val pages: List<NavItem>,
+    val header: (@Composable RowScope.() -> Unit)? = null
+)
+
 /** 레일 아래 그룹(문서 정보 위)에 놓는 단추 하나. 레일은 아이콘만 보이므로 label은 읽어 주는 이름 */
 data class RailAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
 
@@ -100,6 +112,7 @@ fun AppShell(
     screenSettings: (pageId: String) -> (@Composable ColumnScope.() -> Unit)? = { null },
     railBottom: List<RailAction> = emptyList(),
     panelHeader: (@Composable RowScope.() -> Unit)? = null,   // 패널 머리(없으면 앱 이름)
+    sections: List<NavSection> = emptyList(),                  // 레일의 목차 밑 다른 목록들
     content: @Composable (pageId: String) -> Unit
 ) {
     val t = LocalTokens.current
@@ -108,11 +121,14 @@ fun AppShell(
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     var panelOpen by rememberSaveable { mutableStateOf(true) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var sectionId by rememberSaveable { mutableStateOf<String?>(null) }   // 패널이 보이는 목록(null = 목차)
     val context = LocalContext.current
+    val allPages = pages + sections.flatMap { it.pages }
+    val section = sections.firstOrNull { it.id == sectionId }
 
     // 페이지 목록이 바뀌어(목록을 새로 받는 등) 지금 페이지가 없어지면 첫 페이지로
-    if (current != PAGE_SETTINGS && current != PAGE_ABOUT && pages.none { it.id == current }) current = pages.first().id
-    if (pages.none { it.id == lastMain }) lastMain = pages.first().id
+    if (current != PAGE_SETTINGS && current != PAGE_ABOUT && allPages.none { it.id == current }) current = pages.first().id
+    if (allPages.none { it.id == lastMain }) lastMain = pages.first().id
 
     val go: (String) -> Unit = { id ->
         if (id != PAGE_SETTINGS && id != PAGE_ABOUT) lastMain = id
@@ -133,7 +149,7 @@ fun AppShell(
     val title = when (current) {
         PAGE_SETTINGS -> "전체 설정"
         PAGE_ABOUT -> "문서 정보"
-        else -> pages.firstOrNull { it.id == current }?.label ?: info.name
+        else -> allPages.firstOrNull { it.id == current }?.label ?: info.name
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(t.bg)) {
@@ -192,13 +208,17 @@ fun AppShell(
 
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (wide) {
-                    Rail(current, railBottom, onList = { panelOpen = !panelOpen }, onAbout = { go(PAGE_ABOUT) }, listPressed = panelOpen)
+                    // 넓은 화면: 보고 있는 목록의 단추를 다시 누르면 패널을 닫고, 다른 목록이면 그 목록으로 연다
+                    val pick: (String?) -> Unit = { id ->
+                        if (panelOpen && sectionId == id) panelOpen = false else { sectionId = id; panelOpen = true }
+                    }
+                    Rail(current, railBottom, sections, shown = if (panelOpen) sectionId ?: RAIL_LIST else null, onPick = pick, onAbout = { go(PAGE_ABOUT) })
                     AnimatedVisibility(
                         visible = panelOpen,
                         enter = expandHorizontally(tween(Motion.base)),
                         exit = shrinkHorizontally(tween(Motion.base))
                     ) {
-                        Panel(info, pages, current, panelHeader, onPick = go, onClose = { panelOpen = false }, showClose = true)
+                        Panel(info, section?.pages ?: pages, current, panelHeaderOf(section, panelHeader), onPick = go, onClose = { panelOpen = false }, showClose = true)
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxHeight().navigationBarsPadding()) {
@@ -227,13 +247,24 @@ fun AppShell(
                 exit = slideOutHorizontally(tween(Motion.slow)) { -it }
             ) {
                 Row(Modifier.fillMaxHeight().background(t.sunken).statusBarsPadding().navigationBarsPadding()) {
-                    Rail(current, railBottom, onList = {}, onAbout = { go(PAGE_ABOUT) }, listPressed = true)
-                    Panel(info, pages, current, panelHeader, onPick = go, onClose = { drawerOpen = false }, showClose = false)
+                    Rail(current, railBottom, sections, shown = sectionId ?: RAIL_LIST, onPick = { sectionId = it }, onAbout = { go(PAGE_ABOUT) })
+                    Panel(info, section?.pages ?: pages, current, panelHeaderOf(section, panelHeader), onPick = go, onClose = { drawerOpen = false }, showClose = false)
                 }
             }
         }
     }
 }
+
+private const val RAIL_LIST = "_list"
+
+/** 패널 머리: 목차면 앱이 준 머리, 다른 목록이면 그 목록의 머리(없으면 아이콘 + 이름) */
+private fun panelHeaderOf(section: NavSection?, main: (@Composable RowScope.() -> Unit)?): (@Composable RowScope.() -> Unit)? =
+    if (section == null) main else section.header ?: {
+        val t = LocalTokens.current
+        GuiIcon(section.icon, null, size = 22.dp)
+        Spacer(Modifier.width(10.dp))
+        Text(section.label, color = t.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    }
 
 /** 헤더 시스템 아이콘: 32 정사각, 열려 있으면 채운 모양 */
 @Composable
@@ -251,13 +282,24 @@ private fun SysIconButton(icon: ImageVector, label: String, pressed: Boolean = f
 }
 
 @Composable
-private fun Rail(current: String, bottom: List<RailAction>, onList: () -> Unit, onAbout: () -> Unit, listPressed: Boolean) {
+private fun Rail(
+    current: String,
+    bottom: List<RailAction>,
+    sections: List<NavSection>,
+    shown: String?,                 // 패널이 보이는 목록(RAIL_LIST · 목록 id), 닫혔으면 null
+    onPick: (String?) -> Unit,      // null = 목차
+    onAbout: () -> Unit
+) {
     val t = LocalTokens.current
     Column(
         Modifier.width(Frame.railW).fillMaxHeight().background(t.sunken).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        RailButton(GuiIcons.list, "목차", listPressed, onList)
+        RailButton(GuiIcons.list, "목차", shown == RAIL_LIST) { onPick(null) }
+        sections.forEach { s ->
+            Spacer(Modifier.height(6.dp))
+            RailButton(s.icon, s.label, shown == s.id) { onPick(s.id) }
+        }
         Spacer(Modifier.weight(1f))
         bottom.forEach { a ->
             RailButton(a.icon, a.label, false, a.onClick)

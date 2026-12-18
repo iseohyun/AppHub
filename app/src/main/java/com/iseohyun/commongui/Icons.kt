@@ -16,7 +16,8 @@ import androidx.compose.ui.unit.dp
 /*
  * 공통 아이콘(rules/icons.md). 24 격자, 선 1.75, 끝 · 모서리 둥글게, 면 없음.
  * 경로는 icons.svg(i-이름)와 Lucide에서 옮겼다. 표에 없는 것(timer · clipboard-list · book-open · scale ·
- * refresh-cw · download · wifi · waves · circle-help · heart · bot · newspaper)은 이 앱들에서 더했으며, 표준 표에도 더해야 한다.
+ * refresh-cw · download · wifi · waves · circle-help · heart · bot · newspaper ·
+ * puzzle · globe · receipt · calendar-check)은 이 앱들에서 더했으며, 표준 표에도 더해야 한다.
  */
 object GuiIcons {
     val menu = icon("menu", "M4 6h16M4 12h16M4 18h16")
@@ -83,6 +84,20 @@ object GuiIcons {
         "M18 14h-8M15 18h-5M10 6h8v4h-8V6Z"
     )
     val download = icon("download", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3")
+    val puzzle = icon(
+        "puzzle",
+        "M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414" +
+            "L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0" +
+            "L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414" +
+            "L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"
+    )
+    val globe = icon("globe", circle(12f, 12f, 10f), "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20", "M2 12h20")
+    val receipt = icon(
+        "receipt",
+        "M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z",
+        "M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8", "M12 17.5v-11"
+    )
+    val calendarCheck = icon("calendar-check", "M8 2v4M16 2v4M3 10h18", rect(3f, 4f, 18f, 18f, 2f), "M9 16l2 2 4-4")
 }
 
 /** 선 아이콘 하나. 크기: 레일 24, 버튼 20, 글자 옆 14 */

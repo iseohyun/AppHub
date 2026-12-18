@@ -1,7 +1,9 @@
 package com.iseohyun.hub
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.content.edit
 import androidx.core.content.pm.PackageInfoCompat
@@ -44,12 +46,30 @@ sealed interface GroupItem {
 
 data class AppGroup(val name: String, val items: List<GroupItem>)
 
+/** 익스텐션(PC 크롬 확장): 폰에는 설치할 수 없어 설명과 소개 주소만 */
+data class ExtApp(
+    val id: String,
+    val name: String,
+    val description: String,
+    val version: String,
+    val platform: String,
+    val iconUrl: String,
+    val url: String
+)
+
+data class ExtGroup(val name: String, val items: List<ExtApp>)
+
 /**
  * 목록 전체. `apps`는 설치 · 업데이트할 앱(1.1.0 이하 허브도 이것만 읽음),
  * `groups`는 분류(서랍의 페이지 하나씩)와 그 안의 순서(웹앱 포함).
  * `others`는 어느 분류에도 없는 앱(앱 허브 자신 등): 업데이트가 있을 때만 페이지 맨 위에 보인다.
  */
-data class CatalogData(val apps: List<HubApp>, val groups: List<AppGroup>, val others: List<HubApp>) {
+data class CatalogData(
+    val apps: List<HubApp>,
+    val groups: List<AppGroup>,
+    val others: List<HubApp>,
+    val extensions: List<ExtGroup> = emptyList()   // 레일의 「익스텐션」 목록(1.4.0부터)
+) {
     companion object { val EMPTY = CatalogData(emptyList(), emptyList(), emptyList()) }
 }
 
@@ -101,8 +121,20 @@ class Catalog(private val context: Context) {
         return AppState(app, status, installed?.versionName)
     }
 
+    /**
+     * 이 주소의 웹앱이 폰에 설치돼 있으면(크롬이 만든 WebAPK) 그 패키지 이름.
+     * WebAPK는 자기 사이트 주소를 여는 앱으로 등록되므로, 주소를 열 수 있는 앱 중 WebAPK를 찾는다.
+     */
+    fun installedWebApk(url: String): String? = runCatching {
+        val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+        context.packageManager.queryIntentActivities(view, PackageManager.MATCH_ALL)
+            .map { it.activityInfo.packageName }
+            .firstOrNull { it.startsWith(WEBAPK_PREFIX) }
+    }.getOrNull()
+
     companion object {
         private const val KEY_JSON = "catalog_json"
+        private const val WEBAPK_PREFIX = "org.chromium.webapk."
 
         fun parse(text: String): CatalogData {
             val root = JSONObject(text)
@@ -152,9 +184,33 @@ class Catalog(private val context: Context) {
                 }
             }
             val rest = apps.filter { it.packageName !in used }
+            val extensions = parseExtensions(root)
             // 분류가 없는 옛 목록: 모든 앱을 한 페이지에
-            if (groups.isEmpty() && rest.isNotEmpty()) return CatalogData(apps, listOf(AppGroup("앱 목록", rest.map { GroupItem.App(it) })), emptyList())
-            return CatalogData(apps, groups, rest)
+            if (groups.isEmpty() && rest.isNotEmpty())
+                return CatalogData(apps, listOf(AppGroup("앱 목록", rest.map { GroupItem.App(it) })), emptyList(), extensions)
+            return CatalogData(apps, groups, rest, extensions)
+        }
+
+        private fun parseExtensions(root: JSONObject): List<ExtGroup> {
+            val ea = root.optJSONArray("extensions") ?: return emptyList()
+            return (0 until ea.length()).mapNotNull { g ->
+                val go = ea.getJSONObject(g)
+                val ia = go.optJSONArray("items") ?: return@mapNotNull null
+                val items = (0 until ia.length()).mapNotNull { i ->
+                    val io = ia.getJSONObject(i)
+                    val name = io.optString("name")
+                    if (name.isBlank()) null else ExtApp(
+                        id = io.optString("id", name),
+                        name = name,
+                        description = io.optString("description"),
+                        version = io.optString("version"),
+                        platform = io.optString("platform", "PC 크롬 확장"),
+                        iconUrl = httpsOrEmpty(io.optString("iconUrl")),
+                        url = httpsOrEmpty(io.optString("url"))
+                    )
+                }
+                if (items.isEmpty()) null else ExtGroup(go.optString("name"), items)
+            }
         }
     }
 }

@@ -10,11 +10,11 @@
 | :--- | :--- |
 | 헤더 탭 | 두지 않는다. 화면은 왼쪽 서랍(레일 + 패널)으로만 옮긴다. 모바일에서는 헤더 탭을 되도록 두지 않는다 |
 | 헤더 | 48dp: 메뉴 · 제목 · 공유 · 설정(톱니). 필터 · 로그인 아이콘은 쓰는 화면이 없어 두지 않는다 |
-| 서랍 | 폭 960dp 미만은 왼쪽 서랍(가림막 0.5s), 이상은 레일 고정 + 패널이 본문을 밀어냄(0.3s). 레일 아래 그룹: 문서 정보 |
+| 서랍 | 폭 960dp 미만은 왼쪽 서랍(가림막 0.5s), 이상은 레일 고정 + 패널이 본문을 밀어냄(0.3s). 레일 아래 그룹: 문서 정보. 레일의 목차 단추 밑에 다른 목록(`NavSection`, 예: 앱 허브의 익스텐션)을 둘 수 있고, 누르면 패널이 그 목록의 페이지로 바뀐다 |
 | 설정 | 톱니 = 지금 화면의 설정을 헤더 아래로 펼침, 맨 아래 「테마」 줄 + 「상세」 → 전체 설정(테마 · 글자 크기 · 되돌리기) |
 | 테마 | 밝게 · 어둡게 · 스톤 · 네이비 · 고대비 · 브라운 · 골드 · 퍼플 · 아이보리 · 핑크 · 시스템(처음 값). 값은 `tokens.css` 그대로 `Tokens.kt`에 |
 | 저장 | 기기 SharedPreferences `commongui`의 `<앱>_settings_v1` 키 하나에 JSON |
-| 아이콘 | Lucide 선 아이콘을 ImageVector로(`Icons.kt`). 표준 표에 없는 timer · clipboard-list · book-open · scale · refresh-cw · download · square는 이 앱들에서 더함 |
+| 아이콘 | Lucide 선 아이콘을 ImageVector로(`Icons.kt`). 표준 표에 없는 timer · clipboard-list · book-open · scale · refresh-cw · download · square · wifi · waves · circle-help · heart · bot · newspaper · puzzle · globe · receipt · calendar-check는 이 앱들에서 더함 |
 | 문서 정보 | 정식 버전 + 빌드 표시(`BuildConfig.BUILD_MARK`, YYYYMMDDvN) · 변경 이력(추가/바꿈/고침/삭제) |
 | 언어 | 한국어만(언어 칸 없음) |
 
